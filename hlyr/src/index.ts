@@ -37,12 +37,13 @@ mcpCommand
 
 program
   .command('launch <query>')
-  .description('Launch a new Claude Code session via the daemon')
+  .description('Launch a new Claude Code or Cursor session via the daemon')
   .option('-m, --model <model>', 'Model to use (opus, sonnet, or haiku)', 'sonnet')
   .option('-t, --title <title>', 'Optional session title')
   .option('-w, --working-dir <path>', 'Working directory for the session')
   .option('--add-dir <directories...>', 'Additional directories Claude can access')
   .option('--max-turns <number>', 'Maximum number of turns', parseInt)
+  .option('--runtime <runtime>', 'Agent runtime: claude (default) or cursor', 'claude')
   .option('--no-approvals', 'Disable HumanLayer approvals for high-stakes operations')
   .option(
     '--dangerously-skip-permissions',

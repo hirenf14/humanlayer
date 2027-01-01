@@ -119,6 +119,10 @@ type Session struct {
 
 	// Editor state for draft sessions (JSON blob)
 	EditorState *string `db:"editor_state"`
+
+	// Agent runtime: "claude" (default) or "cursor"
+	Runtime           string `db:"runtime"`
+	ExternalSessionID string `db:"external_session_id"`
 }
 
 // SessionUpdate contains fields that can be updated
@@ -157,6 +161,9 @@ type SessionUpdate struct {
 	WorkingDir *string `db:"working_dir"`
 	// Editor state field (JSON blob)
 	EditorState *string `db:"editor_state"`
+	// Runtime / external session identity
+	Runtime           *string `db:"runtime"`
+	ExternalSessionID *string `db:"external_session_id"`
 }
 
 // ConversationEvent represents a single event in a conversation
@@ -311,6 +318,7 @@ func NewSessionFromConfig(id, runID string, config claudecode.SessionConfig) *Se
 		Status:                SessionStatusStarting,
 		CreatedAt:             time.Now(),
 		LastActivityAt:        time.Now(),
+		Runtime:               "claude",
 	}
 
 	// Note: Proxy configuration should be explicitly set by the user

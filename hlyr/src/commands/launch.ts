@@ -16,6 +16,7 @@ interface LaunchOptions {
   approvals?: boolean
   dangerouslySkipPermissions?: boolean
   dangerouslySkipPermissionsTimeout?: string
+  runtime?: string
 }
 
 export const launchCommand = async (query: string, options: LaunchOptions = {}) => {
@@ -32,8 +33,9 @@ export const launchCommand = async (query: string, options: LaunchOptions = {}) 
     // Handle additional directories from either option name
     const additionalDirs = options.additionalDirectories || options.addDir || []
 
-    console.log('Launching Claude Code session...')
+    console.log('Launching session...')
     console.log('Query:', query)
+    console.log('Runtime:', options.runtime || 'claude')
     if (options.title) console.log('Title:', options.title)
     if (options.model) console.log('Model:', options.model)
     console.log('Working directory:', options.workingDir || process.cwd())
@@ -55,6 +57,7 @@ export const launchCommand = async (query: string, options: LaunchOptions = {}) 
 
     try {
       // Launch the session
+      const runtime = options.runtime || 'claude'
       const result = await client.launchSession({
         query: query,
         title: options.title,
@@ -62,9 +65,12 @@ export const launchCommand = async (query: string, options: LaunchOptions = {}) 
         working_dir: options.workingDir || process.cwd(),
         additional_directories: additionalDirs,
         max_turns: options.maxTurns,
-        // MCP config is now injected by daemon
+        runtime,
+        // MCP config is now injected by daemon (Claude only)
         permission_prompt_tool:
-          options.approvals !== false ? 'mcp__codelayer__request_permission' : undefined,
+          runtime === 'claude' && options.approvals !== false
+            ? 'mcp__codelayer__request_permission'
+            : undefined,
         dangerously_skip_permissions: options.dangerouslySkipPermissions,
         dangerously_skip_permissions_timeout: options.dangerouslySkipPermissionsTimeout
           ? parseInt(options.dangerouslySkipPermissionsTimeout) * 60 * 1000

@@ -250,6 +250,15 @@ func (h *SessionHandlers) CreateSession(ctx context.Context, req api.CreateSessi
 	// Check for draft flag in request
 	isDraft := req.Body.Draft != nil && *req.Body.Draft
 
+	if req.Body.Runtime != nil {
+		switch *req.Body.Runtime {
+		case api.CreateSessionRequestRuntimeCursor:
+			config.Runtime = session.RuntimeCursor
+		default:
+			config.Runtime = session.RuntimeClaude
+		}
+	}
+
 	sess, err := h.manager.LaunchSession(ctx, config, isDraft)
 	if err != nil {
 		// Check if it's a directory not found error
@@ -371,6 +380,8 @@ func (h *SessionHandlers) ListSessions(ctx context.Context, req api.ListSessions
 			Title:                               info.Title,
 			Model:                               info.Model,
 			WorkingDir:                          info.WorkingDir,
+			Runtime:                             info.Runtime,
+			ExternalSessionID:                   info.ExternalSessionID,
 			CreatedAt:                           info.StartTime,
 			LastActivityAt:                      info.LastActivityAt,
 			CompletedAt:                         info.EndTime,

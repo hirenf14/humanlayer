@@ -87,6 +87,14 @@ export function StatusBar({
         {statusText}
       </span>
 
+      {/* Runtime badge */}
+      <span
+        className="h-6 px-2 py-0 text-xs font-mono uppercase tracking-wider border border-muted-foreground/20 rounded-md inline-flex items-center text-muted-foreground"
+        title="Agent runtime"
+      >
+        {session.runtime === 'cursor' ? 'cursor' : 'claude'}
+      </span>
+
       {/* Model Selector Badge - Linear Style */}
       <TooltipProvider>
         <Tooltip>

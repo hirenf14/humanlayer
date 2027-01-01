@@ -57,6 +57,7 @@ type LaunchSessionRequest struct {
 	Verbose                           bool                  `json:"verbose,omitempty"`
 	DangerouslySkipPermissions        bool                  `json:"dangerously_skip_permissions,omitempty"`
 	DangerouslySkipPermissionsTimeout *int64                `json:"dangerously_skip_permissions_timeout,omitempty"`
+	Runtime                           string                `json:"runtime,omitempty"`
 }
 
 // LaunchSessionResponse is the response for launching a new session
@@ -98,6 +99,7 @@ func (h *SessionHandlers) HandleLaunchSession(ctx context.Context, params json.R
 		Title:                             req.Title,
 		DangerouslySkipPermissions:        req.DangerouslySkipPermissions,
 		DangerouslySkipPermissionsTimeout: req.DangerouslySkipPermissionsTimeout,
+		Runtime:                           req.Runtime,
 	}
 
 	// Parse model if provided
@@ -112,6 +114,10 @@ func (h *SessionHandlers) HandleLaunchSession(ctx context.Context, params json.R
 		default:
 			// Let Claude decide the default
 		}
+	}
+
+	if config.Runtime == "" {
+		config.Runtime = session.RuntimeClaude
 	}
 
 	// Launch session (RPC always launches, never creates drafts)
@@ -373,6 +379,8 @@ func (h *SessionHandlers) HandleGetSessionState(ctx context.Context, params json
 		Title:                      session.Title,
 		Model:                      session.Model,
 		WorkingDir:                 session.WorkingDir,
+		Runtime:                    session.Runtime,
+		ExternalSessionID:          session.ExternalSessionID,
 		CreatedAt:                  session.CreatedAt.Format(time.RFC3339),
 		LastActivityAt:             session.LastActivityAt.Format(time.RFC3339),
 		ErrorMessage:               session.ErrorMessage,

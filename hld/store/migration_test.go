@@ -518,7 +518,7 @@ func TestAllMigrationStates(t *testing.T) {
 				// Check final version is 22
 				err = db.QueryRow("SELECT MAX(version) FROM schema_version").Scan(&currentVersion)
 				require.NoError(t, err)
-				assert.Equal(t, 22, currentVersion, "Should be at version 22 after all migrations")
+				assert.Equal(t, 23, currentVersion, "Should be at version 23 after all migrations")
 
 				// Verify both critical components exist
 				var userSettingsExists int
@@ -537,7 +537,7 @@ func TestAllMigrationStates(t *testing.T) {
 				require.NoError(t, err)
 				assert.Equal(t, 1, additionalDirsExists, "additional_directories column should exist")
 
-				t.Logf("Successfully migrated from version %d to 22", targetVersion)
+				t.Logf("Successfully migrated from version %d to 23", targetVersion)
 			}
 		})
 	}
@@ -564,7 +564,7 @@ func TestMigrationFromBuggyState17(t *testing.T) {
 	var version int
 	err = db.QueryRow("SELECT MAX(version) FROM schema_version").Scan(&version)
 	require.NoError(t, err)
-	require.Equal(t, 22, version, "Fresh database should be at version 22")
+	require.Equal(t, 23, version, "Fresh database should be at version 23")
 
 	// Now simulate the buggy state by:
 	// 1. Remove migration 17 and 18 records

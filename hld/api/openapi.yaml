@@ -1293,6 +1293,15 @@ components:
           nullable: true
           description: JSON blob of editor state for draft sessions
           example: '{"content":"console.log(\"hello\");","cursorPosition":24}'
+        runtime:
+          type: string
+          enum: [claude, cursor]
+          description: Agent runtime for this session
+          default: claude
+        external_session_id:
+          type: string
+          description: External agent session ID (Claude session ID or Cursor ACP sessionId)
+          example: acp_sess_123
 
     SessionStatus:
       type: string
@@ -1408,6 +1417,11 @@ components:
           type: boolean
           description: Create the working directory if it does not exist
           default: false
+        runtime:
+          type: string
+          enum: [claude, cursor]
+          description: Agent runtime to use (claude Code CLI or Cursor CLI via ACP)
+          default: claude
 
     CreateSessionResponse:
       type: object

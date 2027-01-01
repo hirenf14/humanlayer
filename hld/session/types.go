@@ -57,6 +57,8 @@ type Info struct {
 	Model                               string             `json:"model,omitempty"`
 	ModelID                             string             `json:"model_id,omitempty"`
 	WorkingDir                          string             `json:"working_dir,omitempty"`
+	Runtime                             string             `json:"runtime,omitempty"`
+	ExternalSessionID                   string             `json:"external_session_id,omitempty"`
 	Result                              *claudecode.Result `json:"result,omitempty"`
 	AutoAcceptEdits                     bool               `json:"auto_accept_edits"`
 	DangerouslySkipPermissions          bool               `json:"dangerously_skip_permissions"`
@@ -72,6 +74,8 @@ type Info struct {
 // LaunchSessionConfig contains the configuration for launching a new session
 type LaunchSessionConfig struct {
 	claudecode.SessionConfig
+	// Runtime selects the agent harness: "claude" (default) or "cursor"
+	Runtime string
 	// Daemon-level settings that don't get passed to Claude Code
 	Title                             string // Session title (optional)
 	AutoAcceptEdits                   bool   // Auto-accept edit tools
@@ -187,6 +191,8 @@ func SessionToInfo(s store.Session) Info {
 		Title:                               s.Title,
 		Model:                               s.Model,
 		WorkingDir:                          s.WorkingDir,
+		Runtime:                             s.Runtime,
+		ExternalSessionID:                   s.ExternalSessionID,
 		AutoAcceptEdits:                     s.AutoAcceptEdits,
 		DangerouslySkipPermissions:          s.DangerouslySkipPermissions,
 		DangerouslySkipPermissionsExpiresAt: s.DangerouslySkipPermissionsExpiresAt,

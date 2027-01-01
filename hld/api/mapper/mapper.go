@@ -107,6 +107,15 @@ func (m *Mapper) SessionToAPI(s store.Session) api.Session {
 		session.EditorState = s.EditorState
 	}
 
+	runtime := api.SessionRuntimeClaude
+	if s.Runtime == "cursor" {
+		runtime = api.SessionRuntimeCursor
+	}
+	session.Runtime = &runtime
+	if s.ExternalSessionID != "" {
+		session.ExternalSessionId = &s.ExternalSessionID
+	}
+
 	return session
 }
 

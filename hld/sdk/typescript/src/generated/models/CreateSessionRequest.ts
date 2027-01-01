@@ -165,6 +165,12 @@ export interface CreateSessionRequest {
      * @memberof CreateSessionRequest
      */
     createDirectoryIfNotExists?: boolean;
+    /**
+     * Agent runtime to use (claude Code CLI or Cursor CLI via ACP)
+     * @type {string}
+     * @memberof CreateSessionRequest
+     */
+    runtime?: CreateSessionRequestRuntimeEnum;
 }
 
 
@@ -177,6 +183,15 @@ export const CreateSessionRequestModelEnum = {
     Haiku: 'haiku'
 } as const;
 export type CreateSessionRequestModelEnum = typeof CreateSessionRequestModelEnum[keyof typeof CreateSessionRequestModelEnum];
+
+/**
+ * @export
+ */
+export const CreateSessionRequestRuntimeEnum = {
+    Claude: 'claude',
+    Cursor: 'cursor'
+} as const;
+export type CreateSessionRequestRuntimeEnum = typeof CreateSessionRequestRuntimeEnum[keyof typeof CreateSessionRequestRuntimeEnum];
 
 
 /**
@@ -220,6 +235,7 @@ export function CreateSessionRequestFromJSONTyped(json: any, ignoreDiscriminator
         'proxyApiKey': json['proxy_api_key'] == null ? undefined : json['proxy_api_key'],
         'draft': json['draft'] == null ? undefined : json['draft'],
         'createDirectoryIfNotExists': json['createDirectoryIfNotExists'] == null ? undefined : json['createDirectoryIfNotExists'],
+        'runtime': json['runtime'] == null ? undefined : json['runtime'],
     };
 }
 
@@ -257,6 +273,7 @@ export function CreateSessionRequestToJSONTyped(value?: CreateSessionRequest | n
         'proxy_api_key': value['proxyApiKey'],
         'draft': value['draft'],
         'createDirectoryIfNotExists': value['createDirectoryIfNotExists'],
+        'runtime': value['runtime'],
     };
 }
 

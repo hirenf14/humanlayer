@@ -67,6 +67,8 @@ type SessionState struct {
 	Model                               string  `json:"model,omitempty"`
 	ModelID                             string  `json:"model_id,omitempty"`
 	WorkingDir                          string  `json:"working_dir,omitempty"`
+	Runtime                             string  `json:"runtime,omitempty"`
+	ExternalSessionID                   string  `json:"external_session_id,omitempty"`
 	CreatedAt                           string  `json:"created_at"`
 	LastActivityAt                      string  `json:"last_activity_at"`
 	CompletedAt                         string  `json:"completed_at,omitempty"`

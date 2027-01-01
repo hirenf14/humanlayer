@@ -66,6 +66,12 @@ const (
 	Sonnet CreateSessionRequestModel = "sonnet"
 )
 
+// Defines values for CreateSessionRequestRuntime.
+const (
+	CreateSessionRequestRuntimeClaude CreateSessionRequestRuntime = "claude"
+	CreateSessionRequestRuntimeCursor CreateSessionRequestRuntime = "cursor"
+)
+
 // Defines values for DecideApprovalRequestDecision.
 const (
 	Approve DecideApprovalRequestDecision = "approve"
@@ -90,6 +96,12 @@ const (
 // Defines values for InterruptSessionResponseDataStatus.
 const (
 	InterruptSessionResponseDataStatusInterrupting InterruptSessionResponseDataStatus = "interrupting"
+)
+
+// Defines values for SessionRuntime.
+const (
+	SessionRuntimeClaude SessionRuntime = "claude"
+	SessionRuntimeCursor SessionRuntime = "cursor"
 )
 
 // Defines values for SessionStatus.
@@ -410,10 +422,16 @@ type CreateSessionRequest struct {
 
 	// WorkingDir Working directory for the session
 	WorkingDir *string `json:"working_dir,omitempty"`
+
+	// Runtime Agent runtime to use (claude Code CLI or Cursor CLI via ACP)
+	Runtime *CreateSessionRequestRuntime `json:"runtime,omitempty"`
 }
 
 // CreateSessionRequestModel Model to use for the session
 type CreateSessionRequestModel string
+
+// CreateSessionRequestRuntime Agent runtime for the session
+type CreateSessionRequestRuntime string
 
 // CreateSessionResponse defines model for CreateSessionResponse.
 type CreateSessionResponse struct {
@@ -767,7 +785,16 @@ type Session struct {
 
 	// WorkingDir Working directory for the session
 	WorkingDir *string `json:"working_dir,omitempty"`
+
+	// Runtime Agent runtime for this session
+	Runtime *SessionRuntime `json:"runtime,omitempty"`
+
+	// ExternalSessionId External agent session ID (Claude session ID or Cursor ACP sessionId)
+	ExternalSessionId *string `json:"external_session_id,omitempty"`
 }
+
+// SessionRuntime Agent runtime for a session
+type SessionRuntime string
 
 // SessionResponse defines model for SessionResponse.
 type SessionResponse struct {

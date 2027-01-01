@@ -45,6 +45,7 @@ export interface LaunchSessionParams {
   proxyApiKey?: string
   additionalDirectories?: string[]
   draft?: boolean // Add draft parameter
+  runtime?: 'claude' | 'cursor'
   // Add any WUI-specific extensions if needed
 }
 

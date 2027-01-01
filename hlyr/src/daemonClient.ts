@@ -96,10 +96,12 @@ interface LaunchSessionRequest {
   append_system_prompt?: string
   allowed_tools?: string[]
   disallowed_tools?: string[]
+  additional_directories?: string[]
   custom_instructions?: string
   verbose?: boolean
   dangerously_skip_permissions?: boolean
   dangerously_skip_permissions_timeout?: number
+  runtime?: string
 }
 
 interface LaunchSessionResponse {

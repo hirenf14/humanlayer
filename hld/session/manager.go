@@ -13,25 +13,31 @@ import (
 
 	"github.com/google/uuid"
 	claudecode "github.com/humanlayer/humanlayer/claudecode-go"
+	cursoracp "github.com/humanlayer/humanlayer/cursoracp-go"
+	"github.com/humanlayer/humanlayer/hld/approval"
 	"github.com/humanlayer/humanlayer/hld/bus"
 	hldconfig "github.com/humanlayer/humanlayer/hld/config"
 	"github.com/humanlayer/humanlayer/hld/store"
 )
 
-// Manager handles the lifecycle of Claude Code sessions
+// Manager handles the lifecycle of Claude Code and Cursor ACP sessions
 type Manager struct {
-	activeProcesses    map[string]ClaudeSession // Maps session ID to active Claude process
-	mu                 sync.RWMutex
-	client             *claudecode.Client // Can be nil if Claude not available
-	claudeClientErr    error              // Store initialization error
-	claudePath         string             // Configured Claude path
-	lastCheckedPath    string             // Last path we checked
-	eventBus           bus.EventBus
-	store              store.ConversationStore
-	approvalReconciler ApprovalReconciler
-	pendingQueries     sync.Map // map[sessionID]query - stores queries waiting for Claude session ID
-	socketPath         string   // Daemon socket path for MCP servers
-	httpPort           int      // HTTP server port for proxy endpoint
+	activeProcesses       map[string]ClaudeSession         // Maps session ID to active Claude process
+	activeCursorProcesses map[string]*cursoracp.Session    // Maps session ID to active Cursor ACP process
+	mu                    sync.RWMutex
+	client                *claudecode.Client // Can be nil if Claude not available
+	claudeClientErr       error              // Store initialization error
+	claudePath            string             // Configured Claude path
+	lastCheckedPath       string             // Last path we checked
+	cursorClient          *cursoracp.Client  // Can be nil if Cursor agent not available
+	cursorClientErr       error
+	eventBus              bus.EventBus
+	store                 store.ConversationStore
+	approvalReconciler    ApprovalReconciler
+	approvalManager       approval.Manager
+	pendingQueries        sync.Map // map[sessionID]query - stores queries waiting for Claude session ID
+	socketPath            string   // Daemon socket path for MCP servers
+	httpPort              int      // HTTP server port for proxy endpoint
 }
 
 // Compile-time check that Manager implements SessionManager
@@ -46,10 +52,11 @@ func NewManager(eventBus bus.EventBus, store store.ConversationStore, socketPath
 	logger := slog.With("component", "session_manager")
 
 	m := &Manager{
-		activeProcesses: make(map[string]ClaudeSession),
-		eventBus:        eventBus,
-		store:           store,
-		socketPath:      socketPath,
+		activeProcesses:       make(map[string]ClaudeSession),
+		activeCursorProcesses: make(map[string]*cursoracp.Session),
+		eventBus:              eventBus,
+		store:                 store,
+		socketPath:            socketPath,
 	}
 
 	// Try to initialize Claude client but don't fail if unavailable
@@ -71,11 +78,12 @@ func NewManagerWithConfig(eventBus bus.EventBus, store store.ConversationStore, 
 	logger := slog.With("component", "session_manager")
 
 	m := &Manager{
-		activeProcesses: make(map[string]ClaudeSession),
-		eventBus:        eventBus,
-		store:           store,
-		socketPath:      socketPath,
-		claudePath:      cfg.ClaudePath, // Use configured Claude path
+		activeProcesses:       make(map[string]ClaudeSession),
+		activeCursorProcesses: make(map[string]*cursoracp.Session),
+		eventBus:              eventBus,
+		store:                 store,
+		socketPath:            socketPath,
+		claudePath:            cfg.ClaudePath, // Use configured Claude path
 	}
 
 	// Try to initialize Claude client but don't fail if unavailable
@@ -177,9 +185,16 @@ func (m *Manager) getClaudeClient() (*claudecode.Client, error) {
 	return m.client, nil
 }
 
-// LaunchSession starts a new Claude Code session
+// LaunchSession starts a new Claude Code or Cursor ACP session
 // TODO(0): Consider whether we need to support non-draft session creation directly in daemon post-implementation
 func (m *Manager) LaunchSession(ctx context.Context, config LaunchSessionConfig, isDraft bool) (*Session, error) {
+	if config.Runtime == "" {
+		config.Runtime = RuntimeClaude
+	}
+	if config.Runtime == RuntimeCursor {
+		return m.launchCursorSession(ctx, config, isDraft)
+	}
+
 	// Get Claude client (will attempt initialization if needed)
 	client, err := m.getClaudeClient()
 	if err != nil {
@@ -329,6 +344,7 @@ func (m *Manager) LaunchSession(ctx context.Context, config LaunchSessionConfig,
 
 	// Store session in database
 	dbSession := store.NewSessionFromConfig(sessionID, runID, claudeConfig)
+	dbSession.Runtime = RuntimeClaude
 	dbSession.Summary = CalculateSummary(claudeConfig.Query)
 
 	// Set initial status based on isDraft
@@ -880,6 +896,8 @@ func (m *Manager) ListSessions() []Info {
 			Model:                               dbSession.Model,
 			ModelID:                             dbSession.ModelID,
 			WorkingDir:                          dbSession.WorkingDir,
+			Runtime:                             dbSession.Runtime,
+			ExternalSessionID:                   dbSession.ExternalSessionID,
 			AutoAcceptEdits:                     dbSession.AutoAcceptEdits,
 			Archived:                            dbSession.Archived,
 			DangerouslySkipPermissions:          dbSession.DangerouslySkipPermissions,
@@ -1877,14 +1895,18 @@ func (m *Manager) InterruptSession(ctx context.Context, sessionID string) error 
 	// Hold lock to ensure session reference remains valid during interrupt
 	m.mu.Lock()
 	claudeSession, exists := m.activeProcesses[sessionID]
+	_, cursorExists := m.activeCursorProcesses[sessionID]
+	m.mu.Unlock()
+
+	if cursorExists {
+		return m.interruptCursorSession(ctx, sessionID)
+	}
 	if !exists {
-		m.mu.Unlock()
 		return fmt.Errorf("session not found or not active")
 	}
 
 	// Keep the session in activeProcesses during interrupt to prevent race conditions
 	// It will be cleaned up in the monitorSession goroutine after interrupt completes
-	m.mu.Unlock()
 
 	// Interrupt the Claude session
 	if err := claudeSession.Interrupt(); err != nil {
@@ -2366,12 +2388,26 @@ func (m *Manager) StopAllSessions(timeout time.Duration) error {
 	}
 	m.mu.RUnlock()
 
-	if len(activeSessionsToStop) == 0 {
+	// Also interrupt active Cursor ACP sessions
+	m.mu.RLock()
+	cursorToStop := make([]*cursoracp.Session, 0, len(m.activeCursorProcesses))
+	for id, sess := range m.activeCursorProcesses {
+		info, err := m.GetSessionInfo(id)
+		if err != nil || info.Status == StatusRunning || info.Status == StatusWaitingInput || info.Status == StatusStarting {
+			cursorToStop = append(cursorToStop, sess)
+		}
+	}
+	m.mu.RUnlock()
+	for _, sess := range cursorToStop {
+		_ = sess.Interrupt()
+	}
+
+	if len(activeSessionsToStop) == 0 && len(cursorToStop) == 0 {
 		slog.Info("no active sessions to stop")
 		return nil
 	}
 
-	slog.Info("stopping active sessions", "count", len(activeSessionsToStop))
+	slog.Info("stopping active sessions", "count", len(activeSessionsToStop)+len(cursorToStop))
 
 	// Interrupt all sessions
 	var wg sync.WaitGroup
@@ -2410,7 +2446,7 @@ func (m *Manager) StopAllSessions(timeout time.Duration) error {
 		select {
 		case <-ctx.Done():
 			m.mu.RLock()
-			remaining := len(m.activeProcesses)
+			remaining := len(m.activeProcesses) + len(m.activeCursorProcesses)
 			m.mu.RUnlock()
 			if remaining > 0 {
 				slog.Warn("timeout waiting for sessions to stop",
@@ -2423,7 +2459,7 @@ func (m *Manager) StopAllSessions(timeout time.Duration) error {
 			return ctx.Err()
 		case <-ticker.C:
 			m.mu.RLock()
-			remaining := len(m.activeProcesses)
+			remaining := len(m.activeProcesses) + len(m.activeCursorProcesses)
 			m.mu.RUnlock()
 			if remaining == 0 {
 				slog.Info("all sessions stopped successfully",
@@ -2443,6 +2479,14 @@ func (m *Manager) forceKillRemaining() {
 		slog.Warn("force killing session", "session_id", id)
 		if err := session.Kill(); err != nil {
 			slog.Error("failed to force kill session",
+				"session_id", id,
+				"error", err)
+		}
+	}
+	for id, session := range m.activeCursorProcesses {
+		slog.Warn("force killing cursor session", "session_id", id)
+		if err := session.Kill(); err != nil {
+			slog.Error("failed to force kill cursor session",
 				"session_id", id,
 				"error", err)
 		}

@@ -219,8 +219,29 @@ export interface Session {
      * @memberof Session
      */
     editorState?: string;
+    /**
+     * Agent runtime for this session
+     * @type {string}
+     * @memberof Session
+     */
+    runtime?: SessionRuntimeEnum;
+    /**
+     * External agent session ID (Claude session ID or Cursor ACP sessionId)
+     * @type {string}
+     * @memberof Session
+     */
+    externalSessionId?: string;
 }
 
+
+/**
+ * @export
+ */
+export const SessionRuntimeEnum = {
+    Claude: 'claude',
+    Cursor: 'cursor'
+} as const;
+export type SessionRuntimeEnum = typeof SessionRuntimeEnum[keyof typeof SessionRuntimeEnum];
 
 
 /**
@@ -278,6 +299,8 @@ export function SessionFromJSONTyped(json: any, ignoreDiscriminator: boolean): S
         'proxyBaseUrl': json['proxy_base_url'] == null ? undefined : json['proxy_base_url'],
         'proxyModelOverride': json['proxy_model_override'] == null ? undefined : json['proxy_model_override'],
         'editorState': json['editor_state'] == null ? undefined : json['editor_state'],
+        'runtime': json['runtime'] == null ? undefined : json['runtime'],
+        'externalSessionId': json['external_session_id'] == null ? undefined : json['external_session_id'],
     };
 }
 
@@ -324,6 +347,8 @@ export function SessionToJSONTyped(value?: Session | null, ignoreDiscriminator: 
         'proxy_base_url': value['proxyBaseUrl'],
         'proxy_model_override': value['proxyModelOverride'],
         'editor_state': value['editorState'],
+        'runtime': value['runtime'],
+        'external_session_id': value['externalSessionId'],
     };
 }
 

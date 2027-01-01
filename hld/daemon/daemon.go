@@ -128,6 +128,9 @@ func New() (*Daemon, error) {
 	approvalManager := approval.NewManager(conversationStore, eventBus)
 	slog.Debug("local approval manager created successfully")
 
+	// Wire approvals into session manager for Cursor ACP permission bridging
+	sessionManager.SetApprovalManager(approvalManager)
+
 	// Create HTTP server (always enabled, port 0 means dynamic allocation)
 	slog.Info("creating HTTP server", "port", cfg.HTTPPort)
 	httpServer := NewHTTPServer(cfg, sessionManager, approvalManager, conversationStore, eventBus)
